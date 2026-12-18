@@ -132,7 +132,7 @@ test('Backup command creates a restorable snapshot while source database is open
 
 test('Server persists both outline modes and rejects invalid chapter links without overwriting saved plans',async t=>{
  const s=setup(t), user=await register(s), library=populated(), book=library.books[0];
- book.outline={mode:'chapters',summary:'История возвращения',items:[{id:'free',title:'Финал',body:'Вернуться домой',chapterId:null},{id:'chapter',title:'Начало',body:'Письмо',chapterId:book.activeId}]};
+ book.outline={mode:'chapters',summary:'История возвращения',items:[{id:'free',title:'Финал',body:'Вернуться домой',chapterId:null},{id:'chapter',title:'Начало',body:'Письмо\n\nОтвет',chapterId:book.activeId,completedLines:[0,2]}]};
  assert.equal((await s.call('/api/library',{...user,method:'PUT',body:{revision:0,library}})).status,200);
  s.restart();assert.deepEqual((await s.call('/api/library',user)).body.library.books[0].outline,book.outline);
  book.outline.mode='free';assert.equal((await s.call('/api/library',{...user,method:'PUT',body:{revision:1,library}})).status,200);

@@ -17,7 +17,8 @@ export function normalizeLibrary(value) {
   return {version: 2, activeBookId: value.activeBookId, books: value.books.map(b => ({
     version: 1, id: b.id, archived: b.archived, title: b.title, subtitle: 'Роман', goal: b.goal, activeId: b.activeId,
     ...(b.sections !== undefined ? {sections:b.sections.map(section => ({id:section.id,title:section.title}))} : {}),
-    ...(b.outline ? {outline: {mode: b.outline.mode, summary: b.outline.summary, items: b.outline.items.map(i => ({id:i.id,title:i.title,body:i.body,chapterId:i.chapterId}))}} : {}),
+    ...(b.outline ? {outline: {mode: b.outline.mode, summary: b.outline.summary, items: b.outline.items.map(i => ({id:i.id,title:i.title,body:i.body,chapterId:i.chapterId,
+      ...(i.completedLines !== undefined ? {completedLines:i.completedLines} : {})}))}} : {}),
     chapters: b.chapters.map(c => ({id: c.id, title: c.title, html: c.html, ...(c.sectionId !== undefined ? {sectionId:c.sectionId} : {}),
       history: c.history.map(h => ({id: h.id, at: h.at, title: h.title, html: h.html, label: h.label}))})),
     notes: b.notes.map(n => ({id: n.id, kind: n.kind, title: n.title, body: n.body, quote: n.quote, ...(n.tags !== undefined ? {tags: normalizeTags(n.tags)} : {}), ...(n.html !== undefined ? {html: n.html} : {}),

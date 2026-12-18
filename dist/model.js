@@ -65,12 +65,43 @@ export function deleteBook(library, id) {
 }
 
 export const emptyOutline = () => ({mode: 'free', summary: '', items: []});
+export const outlineLines = body => body.split(/\r\n?|\n/);
+
+export function updateOutlineBody(item, body) {
+  if (item.body === body) return;
+  if (item.completedLines?.length) {
+    const completed = new Set(item.completedLines);
+    const occurrences = new Map();
+    const previous = outlineLines(item.body);
+    // Keep the status of each occurrence when lines are inserted, moved or removed.
+    for (let index = previous.length - 1; index >= 0; index--) {
+      const text = previous[index].trim();
+      if (!occurrences.has(text)) occurrences.set(text, []);
+      occurrences.get(text).push(completed.has(index));
+    }
+    const next = [];
+    outlineLines(body).forEach((line, index) => {
+      if (occurrences.get(line.trim())?.pop()) next.push(index);
+    });
+    if (next.length) item.completedLines = next;
+    else delete item.completedLines;
+  }
+  item.body = body;
+}
+
+function validCompletedLines(item) {
+  if (item.completedLines === undefined) return true;
+  if (!Array.isArray(item.completedLines) || new Set(item.completedLines).size !== item.completedLines.length) return false;
+  const lines = outlineLines(item.body);
+  return item.completedLines.every(index => Number.isInteger(index) && Boolean(lines[index]?.trim()));
+}
+
 export function validOutline(outline, chapters) {
   if (outline === undefined) return true;
   if (!outline || !['free','chapters'].includes(outline.mode) || typeof outline.summary !== 'string' || outline.summary.length > 100000 || !Array.isArray(outline.items) || outline.items.length > 1000) return false;
   const ids = new Set(), linked = new Set();
   return outline.items.every(item => {
-    if (!item || typeof item.id !== 'string' || !item.id.length || item.id.length > 128 || ids.has(item.id) || typeof item.title !== 'string' || item.title.length > 200 || typeof item.body !== 'string' || item.body.length > 100000) return false;
+    if (!item || typeof item.id !== 'string' || !item.id.length || item.id.length > 128 || ids.has(item.id) || typeof item.title !== 'string' || item.title.length > 200 || typeof item.body !== 'string' || item.body.length > 100000 || !validCompletedLines(item)) return false;
     ids.add(item.id);
     if (item.chapterId === null) return true;
     if (!chapters.some(c => c.id === item.chapterId) || linked.has(item.chapterId)) return false;

@@ -77,7 +77,7 @@ test('Geography accepts custom object types and rejects missing or invalid types
  }
 });
 
-import {emptyOutline, detachChapterOutline, moveOutlineItem} from '../dist/model.js';
+import {updateOutlineBody, emptyOutline, detachChapterOutline, moveOutlineItem} from '../dist/model.js';
 test('Old backups without outline remain valid; new books have independent empty outlines',()=>{
  const old=initialState();assert.equal(validBackup(old),true);
  const a=createBook('A'),b=createBook('B');a.outline.summary='Замысел';
@@ -102,4 +102,21 @@ test('Free outline reordering leaves chapter entries intact and respects boundar
 test('Outline validation rejects unknown chapters, duplicate links and invalid content',()=>{
  const book=createBook('История'),item={id:'a',title:'',body:'',chapterId:null};
  for(const outline of [null,{mode:'invalid',summary:'',items:[]},{mode:'free',summary:'',items:[{...item,chapterId:'missing'}]},{mode:'free',summary:'',items:[item,item]},{mode:'chapters',summary:'',items:[{...item,chapterId:book.activeId},{...item,id:'b',chapterId:book.activeId}]},{mode:'free',summary:'',items:[{...item,body:42}]}]){book.outline=outline;assert.equal(validBackup(book),false);}
+});
+
+test('Completed plan lines follow unchanged text across edits and invalid marks are rejected', () => {
+ const book = createBook('Роман');
+ const item = {id:'plan', title:'Начало', body:'Сцена\r\n\r\nВстреча\r\nСцена', chapterId:book.activeId, completedLines:[2, 3]};
+ book.outline.items.push(item);
+ assert.equal(validBackup(book), true);
+ updateOutlineBody(item, 'Новый пункт\nВстреча\nСцена\nСцена\n');
+ assert.deepEqual(item.completedLines, [1, 3]);
+ for (const invalid of [[-1], [4], [5], [1, 1], ['1']]) {
+  item.completedLines = invalid;
+  assert.equal(validBackup(book), false);
+ }
+ item.completedLines = [1, 3];
+ updateOutlineBody(item, 'Репетиция');
+ assert.equal(item.completedLines, undefined);
+ assert.equal(validBackup(book), true);
 });

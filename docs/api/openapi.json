@@ -960,6 +960,15 @@
                   "type": "string",
                   "maxLength": 100000
                 },
+                "completedLines": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": "Zero-based indices of completed nonblank lines in body."
+                },
                 "chapterId": {
                   "type": [
                     "string",

@@ -19,9 +19,51 @@
 
 .book-settings{width:100%;justify-content:flex-start;margin:0 0 12px;font-size:11px;padding:11px 12px}.book-selector{padding-bottom:16px}.book-selector strong{overflow-wrap:anywhere}
 
-.chapter-plan { margin: 1rem 0; color: var(--muted); font-family: var(--sans); }
-.chapter-plan summary { cursor: pointer; }
-.chapter-plan textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .6rem; padding: .7rem; resize: vertical; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.chapter-plan {
+  position: sticky;
+  top: 16px;
+  z-index: 1;
+  align-self: start;
+  min-width: 0;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.chapter-plan-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chapter-plan-heading h2 { margin: 0; font: 18px var(--serif); }
+#chapter-plan-empty { margin: 10px 0 0; color: var(--sage); font-size: 12px; line-height: 1.5; }
+#chapter-plan-list { margin: 0; padding: 0; list-style: none; max-height: 54dvh; overflow-y: auto; overscroll-behavior: contain; }
+#chapter-plan-list:not(:empty) { margin-top: 8px; }
+#chapter-plan-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 7px 2px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#chapter-plan-list input { margin: .2em 0 0; accent-color: var(--sage); }
+#chapter-plan-list input:checked + span { text-decoration: line-through; color: var(--sage); }
+#editor-plan { resize: vertical; }
+.focus .workspace { display: grid; max-width: 1160px; }
+.focus .right-panel { display: block; }
+.focus .right-panel > :not(.chapter-plan) { display: none; }
+
+@media (max-width: 980px) {
+  .right-panel, .focus .right-panel { display: contents; }
+  .chapter-plan { order: -1; margin-bottom: 0; }
+  #chapter-plan-list { max-height: 22dvh; }
+}
+@media (max-width: 650px) {
+  .chapter-plan { top: 65px; padding: 9px 12px; }
+  .focus .chapter-plan { top: 0; }
+}
 
 .toc-row { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .chapter-grip { display: grid; place-items: center; width: 30px; min-height: 36px; color: var(--sage); cursor: grab; touch-action: none; user-select: none; }

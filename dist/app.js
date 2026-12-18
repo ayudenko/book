@@ -1,6 +1,6 @@
 import { sanitize, highlightColors } from './formatting.js';
 import { LibrarySync, apiRequest } from './sync.js';
-import { setChapterPosition, chapterGroups, orderChapters, assignChapterSection, removeSection, moveSection, normalizeTags, validTags, tagCounts, filterNotesByTag, uid, words, snapshot, restore, createBook, toLibrary, archiveBook, deleteBook, emptyOutline, detachChapterOutline, moveOutlineItem } from './model.js';
+import { outlineLines, updateOutlineBody, setChapterPosition, chapterGroups, orderChapters, assignChapterSection, removeSection, moveSection, normalizeTags, validTags, tagCounts, filterNotesByTag, uid, words, snapshot, restore, createBook, toLibrary, archiveBook, deleteBook, emptyOutline, detachChapterOutline, moveOutlineItem } from './model.js';
 const $ = s => document.querySelector(s);
 const icons = {
  alignLeft:'M4 5h16M4 10h10M4 15h16M4 20h10', alignCenter:'M4 5h16M7 10h10M4 15h16M7 20h10', alignRight:'M4 5h16M10 10h10M4 15h16M10 20h10', alignJustify:'M4 5h16M4 10h16M4 15h16M4 20h16',
@@ -113,12 +113,7 @@ function renderEditor() {
  position.replaceChildren(...siblings.map((chapter, index) => new Option(String(index + 1), String(index + 1), false, chapter.id === state.activeId)));
  position.disabled = siblings.length < 2;
  $('label[for="chapter-position"]').textContent = state.sections?.length ? 'Позиция главы в группе' : 'Позиция главы в книге';
- const plan = state.outline?.items.find(item => item.chapterId === state.activeId);
- const planField = $('#editor-plan');
- planField.value = plan?.body || '';
- planField.disabled = !plan && state.outline?.items.length >= 1000;
- $('#editor-plan-limit').hidden = !planField.disabled;
- planField.closest('details').open = !plain(current().html).trim();
+ renderChapterPlan();
  $('#chapter-kicker').textContent = `ГЛАВА ${String(state.chapters.indexOf(current()) + 1).padStart(2,'0')}`;
  selectedRange = null; renderChapters(); updateCounts(); renderPanel();
 }
@@ -273,19 +268,61 @@ $('#chapters').onclick = e => {
 };
 function addChapter() { dialog('Новая глава','<label for="new-title">Название</label><input id="new-title" required maxlength="200" placeholder="У каждой главы — своё начало"><label for="new-chapter-section">Часть книги</label><select id="new-chapter-section">'+sectionOptions(current()?.sectionId)+'</select>', () => {const title = $('#new-title').value.trim(); if (!title) return false;flush();const c = {id:uid(),title,html:'',history:[],sectionId:$('#new-chapter-section').value || null};snapshot(c,'Начальная версия');state.chapters.push(c);orderChapters(state);state.activeId=c.id;persist();renderEditor();toast('Новая глава готова');}); }
 $('#add-chapter').onclick = $('#add-chapter-bottom').onclick = addChapter;
+const chapterPlan = (chapterId = state.activeId) => state.outline?.items.find(item => item.chapterId === chapterId);
+
+function renderChapterPlan() {
+ const plan = chapterPlan();
+ const completed = new Set(plan?.completedLines);
+ const rows = outlineLines(plan?.body || '').map((line, index) => {
+  const text = line.trim();
+  return text ? `<li><label><input type="checkbox" data-plan-line="${index}" ${completed.has(index) ? 'checked' : ''}><span>${esc(text)}</span></label></li>` : '';
+ }).join('');
+ const limitReached = !plan && state.outline?.items.length >= 1000;
+ $('#chapter-plan-panel').hidden = false;
+ $('#chapter-plan-list').innerHTML = rows;
+ $('#chapter-plan-list').scrollTop = 0;
+ $('#chapter-plan-empty').hidden = Boolean(rows);
+ $('#chapter-plan-empty').textContent = limitReached
+  ? 'Достигнут лимит в 1000 пунктов плана книги.'
+  : 'Добавьте события, которые хотите описать в этой главе.';
+ $('#edit-chapter-plan').textContent = rows ? 'Редактировать' : 'Добавить';
+ $('#edit-chapter-plan').disabled = limitReached;
+}
+
 function saveChapterPlan(chapterId, body) {
  const outline = state.outline ??= emptyOutline();
- let item = outline.items.find(item => item.chapterId === chapterId);
+ let item = chapterPlan(chapterId);
  if (!item) {
+  if (!body.trim()) return;
   if (outline.items.length >= 1000) {toast('Достигнут лимит 1000 пунктов плана');return;}
   const chapter = state.chapters.find(chapter => chapter.id === chapterId);
   item = {id:uid(), title:chapter.title, body:'', chapterId};
   outline.items.push(item);
  }
- item.body = body;
+ updateOutlineBody(item, body);
  persist();
 }
-$('#editor-plan').oninput = e => saveChapterPlan(state.activeId, e.target.value);
+
+$('#edit-chapter-plan').onclick = () => {
+ const chapterId = state.activeId;
+ dialog('План главы', '<label for="editor-plan">Каждый пункт с новой строки</label><textarea id="editor-plan" maxlength="100000" rows="8" placeholder="Например, героиня получает письмо"></textarea>', () => {
+  saveChapterPlan(chapterId, $('#editor-plan').value);
+  renderChapterPlan();
+ });
+ $('#editor-plan').value = chapterPlan(chapterId)?.body || '';
+};
+
+$('#chapter-plan-list').onchange = e => {
+ const item = chapterPlan();
+ const index = Number(e.target.dataset.planLine);
+ if (!item || !Number.isInteger(index)) return;
+ const completed = new Set(item.completedLines);
+ if (e.target.checked) completed.add(index);
+ else completed.delete(index);
+ if (completed.size) item.completedLines = [...completed];
+ else delete item.completedLines;
+ persist();
+};
 $('#chapter-title').oninput = onEdit;
 function bindRichEditor(editor, toolbar, changed, selectionChanged = () => {}) {
  let range = null;
@@ -536,7 +573,7 @@ $('#logout').onclick=async()=>{
   clearTimeout(timer);clearTimeout(syncTimer);
   try {localStorage.removeItem(KEY);localStorage.setItem('quiet-chapter:account-event',uid());} catch {}
   account=null;sync=null;state=null;library={version:2,activeBookId:null,books:[]};libraryView=true;
-  $('#editor').innerHTML='';$('#panel-content').innerHTML='';$('#library-books').innerHTML='';$('#chapter-title').value='';$('#editor-plan').value='';
+  $('#editor').innerHTML='';$('#panel-content').innerHTML='';$('#library-books').innerHTML='';$('#chapter-title').value='';$('#chapter-plan-list').replaceChildren();
   $('#sync-banner').hidden=true;showAuth();
  }catch(error){toast(error.message);}finally{$('#logout').disabled=false;$('#writing-app').inert=false;$('#library').inert=false;}
 };
@@ -572,7 +609,7 @@ function showOutline() {
  state.outline ??= emptyOutline();
  outlineView=true;
  document.body.classList.remove('focus');
- $('#manuscript-panel').hidden=true;$('#outline-panel').hidden=false;
+ $('#manuscript-panel').hidden=true;$('#outline-panel').hidden=false;$('#chapter-plan-panel').hidden=true;
  $('#sidebar').classList.remove('open');
  $('#outline-summary').value=state.outline.summary;
  renderOutline();
@@ -612,7 +649,9 @@ $('#outline-items').oninput=e=>{
   saveChapterPlan(card.dataset.outlineChapter, e.target.value);
   return;
  } else item=state.outline.items.find(i=>i.id===card.dataset.outlineId);
- item[field]=e.target.value;persist();
+ if (field === 'body') updateOutlineBody(item, e.target.value);
+ else item[field] = e.target.value;
+ persist();
 };
 $('#outline-items').onclick=e=>{
  const button=e.target.closest('[data-outline-action]');if(!button)return;
