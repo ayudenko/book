@@ -72,3 +72,16 @@
 .toc-row.drop-before::before, .toc-row.drop-after::after { content: ""; position: absolute; inset-inline: 0; height: 2px; background: var(--sage); pointer-events: none; }
 .toc-row.drop-before::before { top: 0; }
 .toc-row.drop-after::after { bottom: 0; }
+
+.dictation-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
+.dictation-control .button { display: inline-flex; gap: 6px; align-items: center; padding: 5px 8px; }
+.dictation-control svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.dictation-control button[aria-pressed="true"] { color: #983d35; background: #fae9e4; border-color: #e4b7ad; }
+.dictation-status { font-size: 11px; line-height: 1.5; color: var(--sage); }
+.dictation-status:empty { display: none; }
+.editor-dictation { padding: 0 16px; border-bottom: 1px solid var(--line); background: #fcfcf7; }
+#manuscript-dictation { display: flow-root; }
+@media (min-width: 981px) {
+  #manuscript-panel { overflow: clip; }
+  #manuscript-dictation { position: sticky; top: 0; z-index: 2; }
+}

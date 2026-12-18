@@ -1,7 +1,10 @@
+import { cancelDictation, dictationControl } from './dictation.js';
 import { sanitize, highlightColors } from './formatting.js';
 import { LibrarySync, apiRequest } from './sync.js';
 import { outlineLines, updateOutlineBody, setChapterPosition, chapterGroups, orderChapters, assignChapterSection, removeSection, moveSection, normalizeTags, validTags, tagCounts, filterNotesByTag, uid, words, snapshot, restore, createBook, toLibrary, archiveBook, deleteBook, emptyOutline, detachChapterOutline, moveOutlineItem } from './model.js';
 const $ = s => document.querySelector(s);
+$('#manuscript-dictation').innerHTML = dictationControl('editor', 'текст главы');
+$('#summary-dictation').innerHTML = dictationControl('outline-summary', 'общий замысел');
 const icons = {
  alignLeft:'M4 5h16M4 10h10M4 15h16M4 20h10', alignCenter:'M4 5h16M7 10h10M4 15h16M7 20h10', alignRight:'M4 5h16M10 10h10M4 15h16M10 20h10', alignJustify:'M4 5h16M4 10h16M4 15h16M4 20h16',
  plus:'M12 5v14M5 12h14', chevron:'m9 5 7 7-7 7', download:'M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4', upload:'M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4', check:'m5 12 4 4L19 6', focus:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5', menu:'M4 6h16M4 12h16M4 18h16', sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0', highlight:'m5 14 9-10 6 6-9 9-6-5Zm0 0-2 7 8-2M14 4l6 6', undo:'M4 10h10a6 6 0 0 1 0 12M4 10l5-5m-5 5 5 5', history:'M3 11a9 9 0 1 1 3 8M3 4v7h7m2-4v6l4 2', leaf:'M19 3C7 3 2 8 6 15s16 2 13-12ZM5 20l10-11', settings:'M4 6h16M4 18h16M8 3v6m8 6v6', close:'m6 6 12 12M6 18 18 6', edit:'m4 16-1 5 5-1L20 7l-4-4L4 16Zm10-11 4 4', page:'M6 3h8l4 4v14H6V3Zm8 0v5h4M9 12h6m-6 4h6'
@@ -106,6 +109,7 @@ $('#chapter-position').onchange = e => {
 $('#chapter-section').onchange = e => {flush();assignChapterSection(state,state.activeId,e.target.value || null);persist();renderEditor();};
 function renderBook() { $('#book-name').textContent = state.title; $('#cover-title').textContent = state.title; document.title = `${state.title} — Тихая глава`; }
 function renderEditor() {
+ cancelDictation($('#editor'));
  outlineView=false;$('#outline-panel').hidden=true;$('#manuscript-panel').hidden=false;
  $('#chapter-title').value = current().title; $('#editor').innerHTML = current().html;
  const siblings = state.chapters.filter(chapter => (chapter.sectionId ?? null) === (current().sectionId ?? null));
@@ -137,11 +141,12 @@ function renderPanel() {
 }
 let disposeNoteEditor = null;
 function dialog(title, body, handler, submit = 'Сохранить') {
+ cancelDictation();
  disposeNoteEditor?.(); disposeNoteEditor = null; $('#dialog').classList.remove('note-dialog');
  $('#dialog-title').textContent = title; $('#dialog-body').innerHTML = body; $('#dialog-submit').textContent = submit; dialogHandler = handler; $('#dialog').showModal();
 }
 $('#dialog-form').addEventListener('submit', e => {e.preventDefault(); if (dialogHandler() !== false) $('#dialog').close();});
-$('#dialog').addEventListener('close', () => {disposeNoteEditor?.();disposeNoteEditor = null;});
+$('#dialog').addEventListener('close', () => {cancelDictation();disposeNoteEditor?.();disposeNoteEditor = null;});
 $('#close-dialog').onclick = $('#cancel-dialog').onclick = () => $('#dialog').close();
 function noteDialog(existing, quote = '') {
  const kind = existing?.kind || (quote ? 'annotation' : tab === 'characters' ? 'character' : tab === 'geography' ? 'location' : 'note');
@@ -154,7 +159,7 @@ function noteDialog(existing, quote = '') {
   ${isLocation ? `<label for="location-type">Тип объекта</label><input id="location-type" required maxlength="80" list="location-types" value="${esc(existing?.locationType || 'Место')}" placeholder="Выберите или введите свой тип"><datalist id="location-types">${['Город','Деревня','Страна','Регион','Остров','Гора','Река','Озеро','Море','Лес','Здание','Место'].map(t => `<option value="${t}"></option>`).join('')}</datalist>` : ''}
   <label for="note-tags">Теги через запятую</label><input id="note-tags" maxlength="1000" aria-describedby="note-tags-help" value="${esc(normalizeTags(existing?.tags || []).join(', '))}" placeholder="Диалоги, сюжет, идеи"><p id="note-tags-help">До 20 тегов, каждый — до 40 символов. Регистр не учитывается.</p>
   <label for="note-body">${isLocation ? 'Описание места' : kind === 'character' ? 'Характер, история, мотивация' : 'Ваша заметка'}</label>
-  <div class="note-writing-area"><div id="note-toolbar" class="editor-toolbar"></div><div id="note-body" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст заметки" data-placeholder="Здесь есть место для большой истории…">${existing?.html !== undefined ? sanitize(existing.html) : esc(existing?.body || '').replace(/\n/g, '<br>')}</div></div><p id="note-word-count" aria-live="polite"></p>
+  <div class="note-writing-area"><div id="note-toolbar" class="editor-toolbar"></div><div class="editor-dictation">${dictationControl('note-body', 'текст заметки')}</div><div id="note-body" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст заметки" data-placeholder="Здесь есть место для большой истории…">${existing?.html !== undefined ? sanitize(existing.html) : esc(existing?.body || '').replace(/\n/g, '<br>')}</div></div><p id="note-word-count" aria-live="polite"></p>
   ${existing ? `<button type="button" class="danger" id="delete-note">${deleteLabel}</button>` : ''}`, () => {
   const title = $('#note-title').value.trim(), html = sanitize($('#note-body').innerHTML), body = plain(html);
   if (body.length > 1_000_000 || html.length > 2_000_000) {toast('Заметка слишком большая: максимум 1 миллион знаков текста и 2 миллиона с форматированием');return false;}
@@ -305,7 +310,7 @@ function saveChapterPlan(chapterId, body) {
 
 $('#edit-chapter-plan').onclick = () => {
  const chapterId = state.activeId;
- dialog('План главы', '<label for="editor-plan">Каждый пункт с новой строки</label><textarea id="editor-plan" maxlength="100000" rows="8" placeholder="Например, героиня получает письмо"></textarea>', () => {
+ dialog('План главы', `<label for="editor-plan">Каждый пункт с новой строки</label><textarea id="editor-plan" maxlength="100000" rows="8" placeholder="Например, героиня получает письмо"></textarea>${dictationControl('editor-plan', 'план главы')}`, () => {
   saveChapterPlan(chapterId, $('#editor-plan').value);
   renderChapterPlan();
  });
@@ -415,6 +420,7 @@ function commitLibrary(next) {
  return true;
 }
 function renderLibrary() {
+ cancelDictation();
  libraryView = true;
  document.body.classList.remove('focus');
  $('#writing-app').hidden = true;
@@ -510,6 +516,7 @@ function cacheSync() {
  updateSyncUI();
 }
 function showAuth(message = '') {
+ cancelDictation();
  $('#auth-screen').hidden=false;$('#library').hidden=true;$('#writing-app').hidden=true;$('#account-bar').hidden=true;
  document.body.classList.remove('focus');$('#auth-error').textContent=message;
  $('#auth-password').value='';
@@ -604,6 +611,7 @@ $('#migrate-local').onclick=()=>{
 bootstrap();
 
 function showOutline() {
+ cancelDictation();
  if (!state || libraryView) return;
  if (!outlineView) flush();
  state.outline ??= emptyOutline();
@@ -615,6 +623,7 @@ function showOutline() {
  renderOutline();
 }
 function renderOutline() {
+ cancelDictation();
  const outline=state.outline, free=outline.mode==='free';
  $('#outline-free').setAttribute('aria-pressed',free);
  $('#outline-chapters').setAttribute('aria-pressed',!free);
@@ -623,11 +632,13 @@ function renderOutline() {
  $('#add-outline-item').disabled=free && outline.items.length>=1000;
  if (free) {
   const items=outline.items.filter(i=>i.chapterId===null);
-  $('#outline-items').innerHTML=items.length?items.map((item,index)=>`<article class="outline-item" data-outline-id="${esc(item.id)}"><div class="outline-item-heading"><span class="eyebrow">ПУНКТ ${index+1}</span><div><button class="icon-button" data-outline-action="up" ${index===0?'disabled':''} aria-label="Переместить пункт ${index+1} выше">↑</button><button class="icon-button" data-outline-action="down" ${index===items.length-1?'disabled':''} aria-label="Переместить пункт ${index+1} ниже">↓</button><button class="icon-button" data-outline-action="delete" aria-label="Удалить пункт ${index+1}">${icon('close')}</button></div></div><label for="outline-title-${index}">Название пункта</label><input id="outline-title-${index}" data-outline-field="title" maxlength="200" value="${esc(item.title)}" placeholder="Например, первая встреча"><label for="outline-body-${index}">Что произойдёт</label><textarea id="outline-body-${index}" data-outline-field="body" maxlength="100000" placeholder="События, конфликт, поворот сюжета…">${esc(item.body)}</textarea></article>`).join(''):'<div class="empty-state">Начните с первой идеи. Разбить историю на главы можно позже.</div>';
+  $('#outline-items').innerHTML=items.length?items.map((item,index)=>`<article class="outline-item" data-outline-id="${esc(item.id)}"><div class="outline-item-heading"><span class="eyebrow">ПУНКТ ${index+1}</span><div><button class="icon-button" data-outline-action="up" ${index===0?'disabled':''} aria-label="Переместить пункт ${index+1} выше">↑</button><button class="icon-button" data-outline-action="down" ${index===items.length-1?'disabled':''} aria-label="Переместить пункт ${index+1} ниже">↓</button><button class="icon-button" data-outline-action="delete" aria-label="Удалить пункт ${index+1}">${icon('close')}</button></div></div><label for="outline-title-${index}">Название пункта</label><input id="outline-title-${index}" data-outline-field="title" maxlength="200" value="${esc(item.title)}" placeholder="Например, первая встреча"><label for="outline-body-${index}">Что произойдёт</label><textarea id="outline-body-${index}" data-outline-field="body" maxlength="100000" placeholder="События, конфликт, поворот сюжета…">
+${esc(item.body)}</textarea>${dictationControl(`outline-body-${index}`, `пункт плана ${index + 1}`)}</article>`).join(''):'<div class="empty-state">Начните с первой идеи. Разбить историю на главы можно позже.</div>';
  } else {
   $('#outline-items').innerHTML=state.chapters.map((chapter,index)=>{
    const item=outline.items.find(i=>i.chapterId===chapter.id);
-   return `<article class="outline-item" data-outline-chapter="${esc(chapter.id)}"><div class="outline-item-heading"><div><span class="eyebrow">${esc(state.sections?.find(s=>s.id===chapter.sectionId)?.title || '')} · ГЛАВА ${index+1}</span><h3>${esc(chapter.title||'Без названия')}</h3></div><button class="button quiet" data-outline-action="write">К тексту</button></div><label for="chapter-plan-${index}">План главы</label><textarea id="chapter-plan-${index}" ${!item && outline.items.length>=1000?'disabled title="Достигнут лимит 1000 пунктов плана"':''} data-outline-field="body" maxlength="100000" placeholder="Основные события, цель главы и чем она заканчивается…">${esc(item?.body||'')}</textarea></article>`;
+   return `<article class="outline-item" data-outline-chapter="${esc(chapter.id)}"><div class="outline-item-heading"><div><span class="eyebrow">${esc(state.sections?.find(s=>s.id===chapter.sectionId)?.title || '')} · ГЛАВА ${index+1}</span><h3>${esc(chapter.title||'Без названия')}</h3></div><button class="button quiet" data-outline-action="write">К тексту</button></div><label for="chapter-plan-${index}">План главы</label><textarea id="chapter-plan-${index}" ${!item && outline.items.length>=1000?'disabled title="Достигнут лимит 1000 пунктов плана"':''} data-outline-field="body" maxlength="100000" placeholder="Основные события, цель главы и чем она заканчивается…">
+${esc(item?.body||'')}</textarea>${!item && outline.items.length >= 1000 ? '' : dictationControl(`chapter-plan-${index}`, `план главы ${index + 1}`)}</article>`;
   }).join('');
  }
 }
