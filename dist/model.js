@@ -121,6 +121,18 @@ export function chapterGroups(book) {
 export function orderChapters(book) {
   book.chapters = chapterGroups(book).flatMap(group => group.chapters);
 }
+export function setChapterPosition(book, chapterId, position) {
+  const chapters = book.chapters;
+  const from = chapters.findIndex(chapter => chapter.id === chapterId);
+  if (from < 0 || !Number.isInteger(position) || position < 1) return;
+  const sectionId = chapters[from].sectionId ?? null;
+  const siblings = chapters.filter(chapter => (chapter.sectionId ?? null) === sectionId);
+  const target = siblings[position - 1];
+  if (!target || target === chapters[from]) return;
+  const to = chapters.indexOf(target);
+  const [chapter] = chapters.splice(from, 1);
+  chapters.splice(to, 0, chapter);
+}
 export function assignChapterSection(book, chapterId, sectionId) {
   if (sectionId !== null && !(book.sections || []).some(section => section.id === sectionId)) throw new Error('Section not found');
   const chapter = book.chapters.find(chapter => chapter.id === chapterId);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBook,validBackup,chapterGroups,assignChapterSection,removeSection,moveSection,toLibrary} from '../dist/model.js';
+import {setChapterPosition,createBook,validBackup,chapterGroups,assignChapterSection,removeSection,moveSection,toLibrary} from '../dist/model.js';
 function bookWithParts() {
  const book=createBook('Роман');
  book.sections=[{id:'a',title:'Начало'},{id:'b',title:'Финал'}];
@@ -32,4 +32,19 @@ test('Rejects dangling chapter links, duplicate section IDs and invalid parts',(
  for(const sections of [null,[{id:'a',title:''}],[{id:'a',title:'One'},{id:'a',title:'Two'}],Array(101).fill({id:'a',title:'A'})]) {
   assert.equal(validBackup({...book,sections}),false);
  }
+});
+
+test('Chapter position moves in both directions within its group and survives reload', () => {
+ const book = bookWithParts();
+ const [first, second] = book.chapters;
+ const third = {...structuredClone(second), id:'third'};
+ book.chapters.push(third);
+ assignChapterSection(book, third.id, 'b');
+ setChapterPosition(book, second.id, 1);
+ assert.deepEqual(book.chapters, [second, first, third]);
+ assert.deepEqual(toLibrary(JSON.parse(JSON.stringify(book))).books[0].chapters, book.chapters);
+ setChapterPosition(book, second.id, 3);
+ assert.deepEqual(book.chapters, [second, first, third]);
+ setChapterPosition(book, second.id, 2);
+ assert.deepEqual(book.chapters, [first, second, third]);
 });
